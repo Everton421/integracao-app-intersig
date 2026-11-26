@@ -1,5 +1,5 @@
 import test from "node:test";
-import { ProdSectorFactory } from "../services/prod-sector-factory.ts";
+import { ProdSectorFactory } from "../prod-sector-factory.ts";
 
  test("TEST PROD SECTOR SHIPPING", async ( t )=>{
 

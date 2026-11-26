@@ -36,11 +36,10 @@ export class RequirementDataAcess {
 
     static async insertRequirement(event: EventRequirement): Promise<number> {
         const sqlInsert = `INSERT INTO ${VENDAS}.requerimentos 
-            (CODIGO, DATA_REQUER, REQUERENTE, DATA_EFETUACAO, RESPONSAVEL, PEDIDO, CENTRO_CUSTO, ORIGEM, DESTINO, HISTORICO, SITUACAO) 
-            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`;
+            (  DATA_REQUER, REQUERENTE, DATA_EFETUACAO, RESPONSAVEL, PEDIDO, CENTRO_CUSTO, ORIGEM, DESTINO, HISTORICO, SITUACAO) 
+            VALUES ( ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`;
 
         const values = [
-            event.codigo,
             event.data_requerimento,
             event.requerente,
             event.data_efetuacao,

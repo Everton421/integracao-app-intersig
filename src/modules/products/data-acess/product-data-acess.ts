@@ -1,5 +1,6 @@
 import { type ResultSetHeader, type  Pool } from "mysql2/promise";
 import { type table_enviados } from "../../../contracts/table-enviados.ts";
+import { type ChangedQuery, type ChangePage } from "../../sync/contracts/changed-page.ts";
 import { type dataProductErpForShipping } from "../interfaces/data-product-erp-for-shipping.ts";
 import { type dataTableMappProduct } from "../interfaces/data-table-mapp-product.ts";
 
@@ -11,14 +12,8 @@ export class ProductDataAcess {
         this.connection = connection; 
     }
 
-    /**
-     * 
-     * @param publicDatabase banco de dados PUBLICO.
-     * @param code Parametro opcional, caso preenchido a função ira buscar os dados do produto.
-     * @returns 
-     */
-    async  searchProductErp(publicDatabase:string, code?:number ){
-          const baseSql = ` SELECT  
+    private buildProductSelect(publicDatabase: string): string {
+        return ` SELECT  
                                p.CODIGO codigo,  
                                0 as estoque, 
                                COALESCE(   ROUND(pp.preco,2 ),  0.00 ) as preco,
@@ -30,12 +25,13 @@ export class ProductDataAcess {
                                COALESCE(p.NUM_ORIGINAL ,'') num_original,
                                COALESCE(p.OUTRO_COD, '') sku,
                                COALESCE( p.MARCA, 0) as marca,
-                               COALESCE(p.ATIVO, 'S') as  ativo,
+                               p.ATIVO  ativo,
                                p.TIPO tipo,
                                COALESCE(cf.NCM , '0000.00.00') as class_fiscal,
                                p.ORIGEM origem,
                                p.CST cst,
                                p.outro_cod2 ,
+                               DATE_FORMAT(p.DATA_RECAD, '%Y-%m-%d %H:%i:%s.%f') AS DATA_RECAD,
                                coalesce(DATE_FORMAT(p.DATA_CADASTRO, '%Y-%m-%d'),'0000-00-00 00:00:00') AS data_cadastro,
                                COALESCE( CONVERT( p.OBSERVACOES1 USING utf8), '')  as observacoes1,
                                COALESCE( CONVERT(p.OBSERVACOES2 USING utf8),'' ) as observacoes2,
@@ -45,6 +41,16 @@ export class ProductDataAcess {
                                   left join  ${publicDatabase}.tab_precos tp on tp.codigo = pp.tabela
                                   left join  ${publicDatabase}.class_fiscal cf on cf.codigo = p.class_fiscal
                                   left join  ${publicDatabase}.unid_prod und on und.produto = p.CODIGO and und.PADR_SAI = 'S' AND und.PADR_SEP= 'S'`;
+    }
+
+    /**
+     * 
+     * @param publicDatabase banco de dados PUBLICO.
+     * @param code Parametro opcional, caso preenchido a função ira buscar os dados do produto.
+     * @returns 
+     */
+    async  searchProductErp(publicDatabase:string, code?:number ){
+                          const baseSql = this.buildProductSelect(publicDatabase);
 
                           let param = ` WHERE tp.padrao = 'S'
                               group by  p.CODIGO
@@ -60,6 +66,59 @@ export class ProductDataAcess {
                               const [ rows ] = await this.connection.query(sql);
                           return rows as dataProductErpForShipping[];
         }
+         
+        async  searchProductErpUpdatedAt(publicDatabase:string, updatedAt: string ){
+                          const baseSql = this.buildProductSelect(publicDatabase);
+
+                          let param = ` WHERE tp.padrao = 'S'
+                            AND (p.DATA_RECAD > ? OR pp.DATA_RECAD > ?) 
+                              group by  p.CODIGO
+                              order by p.CODIGO;`;
+                    
+                          const sql = baseSql + param;
+                              const [ rows ] = await this.connection.query(sql, [updatedAt,updatedAt] );
+                          return rows as dataProductErpForShipping[];
+        }
+
+    /**
+     * Busca produtos alterados em uma janela de tempo usando paginação keyset.
+     * Ordena por DATA_RECAD + CODIGO para manter o cursor consistente.
+     */
+    async findChangedSince(publicDatabase: string, query: ChangedQuery): Promise<ChangePage<dataProductErpForShipping>> {
+        const values: (string | number)[] = [query.since, query.until];
+
+        let cursorClause = '';
+        if (query.after) {
+            cursorClause = `
+                AND (
+                    p.DATA_RECAD > ?
+                    OR (p.DATA_RECAD = ? AND p.CODIGO > ?)
+                )`;
+            values.push(query.after.timestamp, query.after.timestamp, query.after.key);
+        }
+
+        values.push(query.limit);
+
+        const sql = `${this.buildProductSelect(publicDatabase)}
+                     WHERE tp.padrao = 'S'
+                       AND p.DATA_RECAD >= ?
+                       AND p.DATA_RECAD <= ?
+                       ${cursorClause}
+                     group by p.CODIGO
+                     order by p.DATA_RECAD ASC, p.CODIGO ASC
+                     LIMIT ?;`;
+
+        const [result] = await this.connection.query(sql, values);
+        const rows = result as dataProductErpForShipping[];
+        const last = rows.length > 0 ? rows[rows.length - 1] : null;
+        const lastTimestamp = last?.DATA_RECAD ?? null;
+
+        const nextCursor = rows.length === query.limit && last && lastTimestamp
+            ? { timestamp: lastTimestamp, key: String(last.codigo) }
+            : null;
+
+        return { rows, lastTimestamp, nextCursor };
+    }
 
               
     async searchShippedProducts(mobileDatabase: string , search: Partial<table_enviados>){
@@ -104,6 +163,33 @@ export class ProductDataAcess {
                    const [resulInsert] = await this.connection.query(sql, values) ;
             return resulInsert as ResultSetHeader  
     }
+
+
+    /**
+     * 
+     * @param mobileDatabase 
+     * @param erpCodeProduct 
+     * @returns 
+     */
+async bulkInsertShippedProducts(mobileDatabase:string,  erpCodeProducts:number[]  ){
+            const placeholders = [];
+            const values =[];
+            
+            for(const code of erpCodeProducts){
+                placeholders.push("( ? , ? )")
+                values.push( code, code);
+            }
+
+            const sql = `INSERT INTO ${mobileDatabase}.produtos_enviados  (  codigo_sistema, id_mobile ) VALUES
+                ${placeholders.join(', ')}
+                ON DUPLICATE KEY UPDATE codigo_sistema = VALUES( codigo_sistema )
+            `; 
+
+                   const [resulInsert] = await this.connection.query(sql, values) ;
+            return resulInsert as ResultSetHeader  
+    }
+
+    
 
 async searchMappProducts(mobileDatabase: string  ){
 

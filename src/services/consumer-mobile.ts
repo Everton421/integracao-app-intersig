@@ -34,20 +34,20 @@ export async function consumerMobile(domain: string, exec:( message:any )=> Prom
 
     await channel.bindQueue(q.queue, EXCHANGE_NAME, routingKey);
 
-    console.log(`[*] Worker iniciado na fila [${uniqueQueueName} ] ouvindo  ${routingKey}`);
+    console.log(`[*] Worker (MOBILE) iniciado na fila [${uniqueQueueName} ] ouvindo  ${routingKey}`);
 
     channel.prefetch(1);
 
     await channel.consume(q.queue, async (msg) => {
       if (msg) {
         try {
-          console.log(`[*] Mensagem recebida...  `);
+          console.log(`[MOBILE] Mensagem recebida...  `);
           let conteudo = JSON.parse(msg.content.toString());
 
 
           if (conteudo.metadata.origin != origin) {
 
-            console.log(`[v] Mensagem recebida  em [${uniqueQueueName}]  | Key: ${msg.fields.routingKey} | origin : ${conteudo.metadata.origin}`);
+            console.log(`[MOBILE] Mensagem recebida  em [${uniqueQueueName}]  | Key: ${msg.fields.routingKey} | origin : ${conteudo.metadata.origin}`);
             try {
               ///  const resultExecFunction =  await exec(conteudo.data);
               await retryAsync(()=> exec(conteudo.data));
@@ -60,29 +60,29 @@ export async function consumerMobile(domain: string, exec:( message:any )=> Prom
           } else {
 
             if (conteudo.metadata.origin == origin) {
-              console.log(`[X] A mensagem não será processada, pois possui a origem ${conteudo.metadata.origin} `)
+              console.log(`[MOBILE] A mensagem não será processada, pois possui a origem ${conteudo.metadata.origin} `)
               channel.ack(msg)
             }
 
           }
 
         } catch (e) {
-          console.log("[x] Erro ao processar a mensagem: ", e)
+          console.log("[MOBILE] Erro ao processar a mensagem: ", e)
         }
       }
     }, { noAck: false });
 
     conn.on('error', (err) => {
-      console.error(`[!] Erro na conexão RabbitMQ (${domain}): ${err.message}`);
+      console.error(`[!] Erro na conexão RabbitMQ do MOBILE (${domain}): ${err.message}`);
     });
 
     conn.on('close', () => {
-      console.warn(`[!] Conexão RabbitMQ (${domain}) perdida. Reconectando em ${RECONNECT_DELAY / 1000}s...`);
+      console.warn(`[!] Conexão RabbitMQ MOBILE (${domain}) perdida. Reconectando em ${RECONNECT_DELAY / 1000}s...`);
       setTimeout(startConsumer, RECONNECT_DELAY);
     });
 
     channel.on('error', (err) => {
-      console.error(`[!] Erro no channel RabbitMQ (${domain}): ${err.message}`);
+      console.error(`[!] Erro no channel RabbitMQ MOBILE (${domain}): ${err.message}`);
     });
   }
 

@@ -1,6 +1,7 @@
  
  
 
+
         const database_mobile = `\`${process.env.MOBILE}\``;
 
     export const sqlTables   = [
@@ -196,7 +197,7 @@
                  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
             ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
             
-            ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.product_mapping  (
+             ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.product_mapping  (
                 id  int(11) NOT NULL AUTO_INCREMENT,
                 tenant_id  varchar(20) NOT NULL,
                 target_field  varchar(50) NOT NULL,
@@ -208,6 +209,7 @@
                 PRIMARY KEY ( id ),
                 UNIQUE KEY  uq_tenant_target  ( tenant_id , target_field )
             ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
+
                
         ]
 

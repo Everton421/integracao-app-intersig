@@ -1,6 +1,6 @@
 import test from "node:test";
-import { ProdSectorShippingService } from "../services/prod-sector-shipping-service.ts";
-import { ProdSectorDataAcess } from "../data-acess/prod-sector-data-acess.ts";
+import { ProdSectorShippingService } from "../prod-sector-shipping-service.ts";
+import { ProdSectorDataAcess } from "../prod-sector-data-acess.ts";
 import dbConn, { ESTOQUE, MOBILE, PUBLICO } from "../../../database/connection/database-connection.ts";
 import { ProductShippingService } from "../../products/services/product-shipping-service.ts";
 import { MappingProductShipping } from "../../products/mapping/mapping-product-shipping.ts";

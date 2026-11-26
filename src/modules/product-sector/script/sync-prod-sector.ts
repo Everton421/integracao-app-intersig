@@ -1,4 +1,4 @@
-import { ProdSectorFactory } from "../services/prod-sector-factory.ts";
+import { ProdSectorFactory } from "../prod-sector-factory.ts";
 
 
 const prodSectorShippingService = ProdSectorFactory.createProdSectorShippingService();

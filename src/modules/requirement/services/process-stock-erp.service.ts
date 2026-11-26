@@ -1,5 +1,5 @@
-import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-respository.ts";
-import { ProdSectorDataAcess } from "../../product-sector/data-acess/prod-sector-data-acess.ts";
+import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-setor-respository.ts";
+import { ProdSectorDataAcess } from "../../product-sector/prod-sector-data-acess.ts";
  
 
 /**
@@ -30,22 +30,22 @@ export class ProcessStockErp {
 
                 try{
                         // dados do produto no setor de destino
-                    const dataCurrentStockAtDestinationSector =  await  this.prodSectorDataAcess.findStockByProductAndSector(this.ESTOQUE, product, destinationSector);
+                    const dataCurrentStockAtDestinationSector =  await  this.prodSectorDataAcess.findStockByProductAndSector(  product, destinationSector);
                         
                         // saldo estoque setor destino 
                     const currentStockAtDestinationSector = dataCurrentStockAtDestinationSector.length > 0 ? Number(dataCurrentStockAtDestinationSector[0].ESTOQUE) : 0;
                     const newStockForDestinationSector = currentStockAtDestinationSector + quantity;
                         console.log(`Atualizando produto:${product} no setor de destino ${destinationSector}, saldo atual :${currentStockAtDestinationSector}  novo saldo: ${newStockForDestinationSector}`)
-                     await this.prodSectorDataAcess.updateStockByProductAndSector( this.ESTOQUE, product,  destinationSector,newStockForDestinationSector )
+                     await this.prodSectorDataAcess.updateStockByProductAndSector(   product,  destinationSector,newStockForDestinationSector )
 
                         // dados do produto no setor de origem
-                    const dataCurrentStockAtOriginSector =  await this.prodSectorDataAcess.findStockByProductAndSector(this.ESTOQUE, product, originSector);
+                    const dataCurrentStockAtOriginSector =  await this.prodSectorDataAcess.findStockByProductAndSector(  product, originSector);
                     
                         // saldo estoque setor origem 
                     const currentStockAtOriginSector = dataCurrentStockAtOriginSector.length > 0 ? Number(dataCurrentStockAtOriginSector[0].ESTOQUE) : 0;
                     const newStockForSourceSector = currentStockAtOriginSector -  quantity;
                   console.log(`Atualizando produto:${product} no setor de origem ${originSector}, saldo atual :${currentStockAtOriginSector}  novo saldo: ${newStockForSourceSector}`)
-                 await this.prodSectorDataAcess.updateStockByProductAndSector(this.ESTOQUE, product, originSector, newStockForSourceSector)
+                 await this.prodSectorDataAcess.updateStockByProductAndSector( product, originSector, newStockForSourceSector)
 
                     
                        dataResultFunction.success = true
@@ -101,6 +101,7 @@ export class ProcessStockErp {
                     dataResultFunction.message = `[V]  atualizado saldo do lote serie ${codeSerie} do produto ${product} nos setores ${originSector} e ${destinationSector}.`
 
                 }catch(e){
+                    console.log(`[X] Erro ao tentar processar loteseriesetor! `, e );
                     dataResultFunction.success = false
                     dataResultFunction.message = `[X] Erro ao tentar atualizar estoque do lote serie ${codeSerie} do produto ${product} nos setores ${originSector} e ${destinationSector}. ${e}`
                 } finally{

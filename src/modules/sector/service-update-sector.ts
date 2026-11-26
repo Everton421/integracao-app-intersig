@@ -1,9 +1,9 @@
 import { SectorRequest } from "./sector-request.ts";
 import { type setores } from "./contracts/setores.ts";
-import { getSetores } from "./repository-setor.ts";
+ 
 
 export class ServiceUpdateSector {
-
+ 
     static async update(codeSectorErp: number, idSectorMobile: number) {
         let resultfunction = { success: false, message: null, data: null } as { success: boolean, message: string | null, data: any }
 

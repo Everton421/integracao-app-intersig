@@ -2,7 +2,7 @@ import { type ResultSetHeader } from "mysql2";
 import { type table_enviados } from "../../../contracts/table-enviados.ts";
 import dbConn, { MOBILE, PUBLICO } from "../../../database/connection/database-connection.ts";
 import { type EventLoteSerie } from "../contracts/event-lote-serie.ts";
-import { LoteSeriesRequest } from "../lotes-series-request.ts";
+import { LoteSeriesRequest, type resultLoteSerieRequest } from "../lotes-series-request.ts";
 
  
 
@@ -11,21 +11,24 @@ import { LoteSeriesRequest } from "../lotes-series-request.ts";
     */
  export class ReceiveLoteSerieService{
 
+
+    static async receiveByEvent(message: EventLoteSerie){
+        const receiveLoteSerieService = new ReceiveLoteSerieService();
+
+        const  { codigo, lote, serie, produto} = message ;
     
-    static async receiveByEvent(event: EventLoteSerie){
-         const  { codigo } = event;
-         const resultReceiveLoteSerieBydCode = await this.receiveLoteSerieByCode(codigo)
+           const resultReceiveLoteSerieBydCode = await receiveLoteSerieService.receiveLoteSerieByCode(codigo)
             return  resultReceiveLoteSerieBydCode
-    }
+    }   
 
 
      /**
       *  codigo do lote/serie a ser consultado
       * @param codigo 
       */
-    static async receiveLoteSerieByCode(codigo: number){
+      async receiveLoteSerieByCode(codigo: number){
 
-     let resultFunction = { message: null, success:false } as { success:boolean, message:string |null  }
+       let resultFunction = { message: null, success:false } as { success:boolean, message:string | null  }
 
          try{
              // consulta loteSerie na api.
@@ -39,12 +42,11 @@ import { LoteSeriesRequest } from "../lotes-series-request.ts";
                            return resultFunction
                      }
 
-
                    const resultVerifylotesSeriesEnviadas =  await this.verifyReceivedLoteSerie(codigo);
                     if( resultVerifylotesSeriesEnviadas.success){
                             console.log(`[X] Lote/Serie ${codigo} já foi registrada no sistema, serie: ${serie} `);
                             resultFunction.message = `[X] Lote/Serie ${codigo} já foi registrada no sistema, serie: ${serie} ` 
-                          resultFunction.success = true;
+                            resultFunction.success = true;
                            return resultFunction
                      
                      }else{
@@ -68,11 +70,11 @@ import { LoteSeriesRequest } from "../lotes-series-request.ts";
                                      }
                      } 
              }else{
-                 resultFunction.message =`[X] Lote serie codigo: ${codigo} não foi encontrado na api.` 
+                 resultFunction.message =`[X] Lote serie codigo: ${codigo} não exite no mobile.` 
              }
          }  catch(e:any){
              console.log(e)
-                         resultFunction.message = `[X] Erro ao consultar lote-serie na api, status: ${e.response.status} ` 
+                 resultFunction.message = `[X] Erro ao consultar lote-serie na api, status: ${e.response.status} ` 
  
              }finally{
                  return resultFunction
@@ -80,6 +82,7 @@ import { LoteSeriesRequest } from "../lotes-series-request.ts";
            
      }
 
+ 
 
         /**
          * Verifica se o lote serie já foi recebido anteriormente.
@@ -88,7 +91,7 @@ import { LoteSeriesRequest } from "../lotes-series-request.ts";
          * @param codigo 
          * @returns 
          */
-     static async verifyReceivedLoteSerie(codigo:number){
+       async verifyReceivedLoteSerie(codigo:number){
         const [ lotesSeriesEnviadas  ] = await dbConn.query(`SELECT * FROM ${MOBILE}.lotes_series_enviadas where id_mobile = '${codigo}';`);
                  const arrVerifylotesSeriesEnviadas = lotesSeriesEnviadas as table_enviados[]
  

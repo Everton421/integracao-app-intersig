@@ -7,11 +7,14 @@ export class LoteSerieRepository{
     private connection: mysql.Pool
     private databasePublic:string 
     private databaseMobile:string
+    private databaseStock: string
 
-    constructor(connection: mysql.Pool, databaseStock:string, databaseMobile:string  ) {
+    constructor(connection: mysql.Pool, databaseStock:string, databaseMobile:string ,databasePublic: string) {
         this.connection = connection;
-        this.databasePublic = databaseStock;
+        this.databaseStock = databaseStock;
         this.databaseMobile = databaseMobile;
+       this.databasePublic= databasePublic 
+
     }  
 
     /**
@@ -20,7 +23,12 @@ export class LoteSerieRepository{
      * @returns 
      */
     async findByCode(code?: number){
-        let sql = `SELECT ls.* FROM ${this.databasePublic}.lotes_series ls`;
+        let sql = `SELECT 
+                    ls.*,
+                        lse.id_mobile
+                    FROM ${this.databasePublic}.lotes_series ls
+                     LEFT JOIN ${this.databaseMobile}.lotes_series_enviadas lse on lse.codigo_sistema = ls.codigo
+                    `;
         let complement = `;`;
         if (code && code != undefined) {
             complement = ` WHERE ls.CODIGO = ${code};`;
@@ -37,6 +45,15 @@ export class LoteSerieRepository{
            const [result] = await this.connection.query(sql);
         return result as lotes_series[];
     }
+
+    async findUpdatedAt(updatedAt: string){
+        const sql = `SELECT ls.* FROM ${this.databasePublic}.lotes_series ls
+                WHERE ls.DATA_RECAD > ? 
+            `; 
+           const [result] = await this.connection.query(sql, updatedAt);
+        return result as lotes_series[];
+    }
+    
 
         /**
          * Registra o lote serie sincronizado na tabela de enviados.
@@ -64,7 +81,41 @@ export class LoteSerieRepository{
 
         }
 
-        async bulkUpInsert(){
+        async bulkUpInsert(data:{ mobileCode:number, erpCode:number }[]): Promise<ResultSetHeader[] | void > {
+            if(data.length === 0 ) return;
+                const params = [];
+                const values = [];
+
+                if(data.length > 0 ){
+                    for(const i of data ){
+                        params.push(" ( ? , ? ) ");
+                        values.push(i.mobileCode, i.erpCode);
+                    }
+                }
+              const sqlInsert = `INSERT INTO ${this.databaseMobile}.lotes_series_enviadas (id_mobile, codigo_sistema) VALUES
+               ${params.join(', ')}
+                ON DUPLICATE KEY UPDATE     
+                    id_mobile = VALUES(id_mobile),
+                    codigo_sistema= VALUES (codigo_sistema)
+               `;
+
+            const [  result  ] = await this.connection.query(sqlInsert, values);
+                return result as ResultSetHeader[]
+        }
+
+        async findLoteSerieSyncedIn(mobileIds: number[] ){
+                const sql = `SELECT * FROM ${this.databaseMobile}.lotes_series_enviadas WHERE id_mobile in ( ? ) ;`
             
+
+                
+            const [resultVerifySended] = await this.connection.query(sql, [mobileIds]);
+           return resultVerifySended as table_enviados[]
+        }
+
+        async findLoteSerieNotSyncedIn(mobileIds: number[] ){
+                const sql = `SELECT * FROM ${this.databaseMobile}.lotes_series_enviadas WHERE id_mobile not in ( ? ) ;`
+            const [resultVerifySended] = await this.connection.query(sql, mobileIds);
+          
+           return resultVerifySended as table_enviados[]
         }
 }

@@ -1,5 +1,5 @@
-import { type dataProdSectorErp } from "../interfaces/data-prod-sector-erp.ts";
-import { type dataProdSectorShipping } from "../interfaces/data-prod-sector-shipping.ts";
+import { type dataProdSectorErp } from "./interfaces/data-prod-sector-erp.ts";
+import { type dataProdSectorShipping } from "./interfaces/data-prod-sector-shipping.ts";
 
 export class   MappingProdSectorShipping {
      mappingToShipping( dataProdSectorErp:dataProdSectorErp ):dataProdSectorShipping{

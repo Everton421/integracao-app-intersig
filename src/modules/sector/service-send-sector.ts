@@ -1,58 +1,95 @@
-import { type ResultSetHeader } from "mysql2";
-import dbConn, { MOBILE } from "../../database/connection/database-connection.ts";
-import { SectorRequest } from "./sector-request.ts";
+import { ApiClient } from "../../services/api-client.ts";
 import { type setores } from "./contracts/setores.ts";
-import { getSetores } from "./repository-setor.ts";
+import { type ISectorRepository } from "./repository-setor.ts";
 
-export class ServiceSendSector {
-    static async send(codeSectorErp: number) {
-        let resultfunction = { success: false, message: null, data: null } as { success: boolean, message: string | null, data: any }
 
-        try {
-            const resultSetor = await getSetores(codeSectorErp) as setores[];
+type reponseSectorCreated =  {
+    codigo:  number,
+    id: string,
+    data_cadastro:  string ,
+    data_recadastro:  string ,
+    descricao:  string ,
+    ativo:  string 
+  }
 
-            if (resultSetor.length === 0) {
-                resultfunction.success = false;
-                resultfunction.message = `Setor codigo ${codeSectorErp} não foi encontrado(a)`
-            } else {
-                const { CODIGO, NOME, DATA_CADASTRO } = resultSetor[0];
+  type payloadToCreateSector = {
+        codigo: number;
+        data_cadastro: string;
+        descricao: string;
+        id: string;
+  }
 
-                const resultRequest = await SectorRequest.post(
-                    {
-                        codigo: Number(CODIGO),
-                        id: String(CODIGO),
-                        descricao: String(NOME),
-                        data_cadastro: String(DATA_CADASTRO),
-                    }
-                )
 
-                if (resultRequest.success) {
-                    if (resultRequest.data && resultRequest.data.codigo) {
-                        const { codigo } = resultRequest.data;
+export class  ServiceSendSector{
+     
+      private api: ApiClient
+      private origin = process.env.API_ORIGIN_NAME || 'erp_integration';
+      private sectorRepository: ISectorRepository
+    
 
-                        const sqlInsert = `INSERT INTO ${MOBILE}.setores_enviados (id_mobile, codigo_sistema) VALUES (?, ?)`;
-                        const values = [codigo, codeSectorErp];
-                        const [{ insertId }] = await dbConn.query(sqlInsert, values) as ResultSetHeader[];
-                        if (insertId > 0) {
-                            resultfunction.success = true;
-                        } else {
-                            resultfunction.success = false;
-                            resultfunction.message = `[X] Algo inesperado ocorreu ao tentar registrar setor[ERP] ${codeSectorErp} na tabela setores_enviados.`;
-                        }
-                    }
-                } else {
-                    resultfunction.data = resultRequest.data;
-                    resultfunction.success = resultRequest.success;
-                    resultfunction.message = resultRequest.message;
-                }
-            }
-
-        } catch (e) {
-            resultfunction.success = false;
-            resultfunction.message = String(e);
-        } finally {
-            return resultfunction;
-        }
+    constructor( api: ApiClient,sectorRepository: ISectorRepository ){
+            this.api = api;
+        this.sectorRepository=sectorRepository;  
 
     }
+    
+    private mapping(sector: setores ): payloadToCreateSector{
+        return{
+              codigo: sector.CODIGO ,
+               data_cadastro: sector.DATA_CADASTRO,
+                descricao: sector.NOME, 
+              id: String(sector.CODIGO)  
+        }
+    }
+
+    async sendSector(sector: setores ){
+        const { CODIGO }= sector;
+
+            const payload = this.mapping(sector);
+
+            try {
+                const response = await this.api.post<reponseSectorCreated>("/setores", payload,
+                        {
+                            headers: {  source: this.origin  }  
+                         }
+                    )
+                    const { codigo  } =response.data;
+                    
+                        await this.sectorRepository.insertEnviados({ erpCode:CODIGO , mobileCode: codigo})     
+                        return response.data
+            } catch (error) {
+                throw error
+            }
+    }
+
+     async sendbulkSectors(sectors: setores[]){
+            const CHUNK_SIZE = 5000;
+                let acumulator = 0;
+                const dataShippedToInsert:{ mobileCode:number, erpCode:number }[] = [];
+            let sectorsShipped=0;
+
+            for( let i = 0; i < sectors.length; i+= CHUNK_SIZE){
+                const chunk = sectors.slice(i, i + CHUNK_SIZE);
+                    const payload = chunk.map(( s )=> this.mapping(s)); 
+                    acumulator += chunk.length;
+
+                    // enviar para api 
+                    const responseCreateSectors = await this.api.post<reponseSectorCreated[]>("/bulk/setores", payload);
+                    if(responseCreateSectors.data.length){
+                        
+                        for(const sectorCreated of responseCreateSectors.data){
+                            dataShippedToInsert.push({erpCode: Number(sectorCreated.id), mobileCode: sectorCreated.codigo});
+                        }
+                        sectorsShipped+= responseCreateSectors.data.length;
+
+                }
+
+             const CHUNK_SIZE_LOCAL_INSERT = 5000;
+              for( let i =0; i < dataShippedToInsert.length; i +=CHUNK_SIZE_LOCAL_INSERT){
+                          const chunk = dataShippedToInsert.slice(i, i + CHUNK_SIZE_LOCAL_INSERT);
+                        await this.sectorRepository.bulkUpInsertEnviados(chunk)
+             }
+             return sectorsShipped;
+     }   
+}
 }

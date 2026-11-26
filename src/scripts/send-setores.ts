@@ -1,12 +1,12 @@
-import { getSetores } from "../modules/sector/repository-setor.ts";
-import { serviceSendSetor } from "../modules/sector/service-send-setor.ts";
+import dbConn, { ESTOQUE, MOBILE } from "../database/connection/database-connection.ts";
+import { SectorRepository } from "../modules/sector/repository-setor.ts";
+import { ServiceSendSector } from "../modules/sector/service-send-sector.ts";
+import { ApiClient } from "../services/api-client.ts";
 
-const data = await getSetores();
-for (const i of data) {
-  await serviceSendSetor({
-    criado_em: i.DATA_CADASTRO, dados_json: String(i), id: 0,
-    id_evento: i.CODIGO, id_message: '0', id_registro: i.CODIGO,
-    setor: 1, status: 'PROCESSADO', tabela: 0,
-    tabela_origem: 'setores', tipo_evento: 'UPDATE'
-  });
-}
+          const repository =  new SectorRepository(dbConn, MOBILE!, ESTOQUE!);
+          const service = new ServiceSendSector( new ApiClient(), repository )
+
+          const data = await repository.findSectorByCode();
+          const  response  =await service.sendbulkSectors(data);
+
+    console.log(`[!] ${response} setores enviados`)

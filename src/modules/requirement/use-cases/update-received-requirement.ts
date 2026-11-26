@@ -1,6 +1,7 @@
 import { type table_enviados } from "../../../contracts/table-enviados.ts";
 import dbConn, { ESTOQUE, MOBILE, VENDAS } from "../../../database/connection/database-connection.ts";
-import { ProdSectorDataAcess } from "../../product-sector/data-acess/prod-sector-data-acess.ts";
+import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-setor-respository.ts";
+import { ProdSectorDataAcess } from "../../product-sector/prod-sector-data-acess.ts";
 import { type erpRequeriment } from "../contracts/erpRequirement.ts";
 import { type EventRequirement } from "../contracts/event-requirement.ts";
 import { RequirementDataAcess } from "../requirement-data-acess.ts";
@@ -21,8 +22,9 @@ export class UpdateReceivedRequirementService {
     {
 
         const processStockErp = new ProcessStockErp(
-            new ProdSectorDataAcess(dbConn),
-            ESTOQUE!
+            new ProdSectorDataAcess(dbConn, ESTOQUE),
+            ESTOQUE,
+            new LoteSerieSectorRepository( dbConn, ESTOQUE, MOBILE)
         );
 
         let resultFunction = { success: false, message: null } as { success: boolean; message: string | null };

@@ -20,5 +20,6 @@ export type dataProductErpForShipping = {
         observacoes2: string
         observacoes3: string
         estoque:number
+        DATA_RECAD?: string
 }
  

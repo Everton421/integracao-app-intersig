@@ -1,6 +1,6 @@
 import test from "node:test";
-import { ReceiveProdSector } from "../services/receive-prod-sector-service.ts";
-import { ProdSectorDataAcess } from "../data-acess/prod-sector-data-acess.ts";
+import { ReceiveProdSector } from "../receive-prod-sector-service.ts";
+import { ProdSectorDataAcess } from "../prod-sector-data-acess.ts";
 import dbConn, { ESTOQUE } from "../../../database/connection/database-connection.ts";
  
 
@@ -9,7 +9,7 @@ test("TEST RECEIVE PROD SECTOR ", async ( t )=>{
     await t.test("ReceiveProdSector", async ( )=>{
         
         const receiveProdSector = new ReceiveProdSector(
-            new ProdSectorDataAcess(dbConn),
+            new ProdSectorDataAcess(dbConn, ESTOQUE!),
             String(ESTOQUE)
         );
 

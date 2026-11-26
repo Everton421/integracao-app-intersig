@@ -1,84 +1,123 @@
-import { ProductDataAcess } from "../data-acess/product-data-acess.ts";
-import { MappingProductShipping } from "../mapping/mapping-product-shipping.ts";
 import { ApiClient } from "../../../services/api-client.ts";
-import { isAxiosError } from "axios";
-import {type  dataProductCreated } from "../interfaces/data-product-created.ts";
+import { delay } from "../../../utils/delay.ts";
+import { ProductDataAcess } from "../data-acess/product-data-acess.ts";
+import { type dataProductCreated } from "../interfaces/data-product-created.ts";
+import { MappingProductShipping } from "../mapping/mapping-product-shipping.ts";
 
-export class ProductShippingService { 
-    private mappingProductShipping:MappingProductShipping;
-    private productDataAcess:ProductDataAcess;
-    private PUBLICO :string;
-    private MOBILE:string;
+
+export class ProductShippingService {
+    private mappingProductShipping: MappingProductShipping;
+    private productDataAcess: ProductDataAcess;
+    private PUBLICO: string;
+    private MOBILE: string;
     private api: ApiClient;
 
-    constructor ( mappingProductShipping:MappingProductShipping, productDataAcess:ProductDataAcess, PUBLICO:string, MOBILE:string, api:ApiClient){
-            this.mappingProductShipping=mappingProductShipping;
-            this.productDataAcess=productDataAcess;
-            this.PUBLICO=PUBLICO;
-            this.MOBILE =MOBILE; 
-            this.api = api;
+    constructor(mappingProductShipping: MappingProductShipping, productDataAcess: ProductDataAcess, PUBLICO: string, MOBILE: string, api: ApiClient) {
+        this.mappingProductShipping = mappingProductShipping;
+        this.productDataAcess = productDataAcess;
+        this.PUBLICO = PUBLICO;
+        this.MOBILE = MOBILE;
+        this.api = api;
     }
 
     /**
      * 
      * @param erpCodeProduct codigo do produto no erp.
      */
-    async shippingProduct( erpCodeProduct:number){
-            let resultFunction = {success: true, message:'', data: null } as  {success: boolean, message: string, data: any };
-     
-        try{
+    async shippingProduct(erpCodeProduct: number) {
 
-          // busca o produto na tabela de enviados. 
-        const resultIsShippedProduct  = await this.productDataAcess.searchShippedProducts(this.MOBILE, { codigo_sistema: erpCodeProduct});
-          //determina se o produto ja foi enviado. 
-        const isShipped = resultIsShippedProduct.length > 0;
-       
-
+        try {
             // dados do produto para enviar para o mobile 
-        const [dataProductErp] = await this.productDataAcess.searchProductErp(this.PUBLICO, erpCodeProduct );
+            const [dataProductErp] = await this.productDataAcess.searchProductErp(this.PUBLICO, erpCodeProduct);
 
             // dados da configuracao do mapa para envio de produto 
-        const [dataMappProduct] = await this.productDataAcess.searchMappProducts( this.MOBILE );
+            const [dataMappProduct] = await this.productDataAcess.searchMappProducts(this.MOBILE);
 
             // dados do produto mapeados para envio
-        const payloadToSendProduct = await this.mappingProductShipping.mappingToShipping(dataProductErp,dataMappProduct )
-        
-        
-            if(!isShipped){
+            const payloadToSendProduct = await this.mappingProductShipping.mappingToShipping(dataProductErp, dataMappProduct)
 
-                   const resultPostRequest = await this.api.post<dataProductCreated>('/produtos',payloadToSendProduct )
-                    if(resultPostRequest.status == 200 || resultPostRequest.status == 201){
-                      const resultInsertShippedProduct =await this.productDataAcess.InsertShippedProducts(this.MOBILE, erpCodeProduct,  resultPostRequest.data.codigo);
+            await this.api.post<dataProductCreated>('/produtos', payloadToSendProduct)
 
-                       if(resultInsertShippedProduct.affectedRows > 0 ) {
-                            resultFunction.success = true;
-                            resultFunction.data = payloadToSendProduct;
-                            resultFunction.message = `[V] Produto enviado com sucesso!`;
-                        }
-                    }
-            }else{
-                   const resultPostRequest = await this.api.put<dataProductCreated>('/produtos',payloadToSendProduct )
-                    if(resultPostRequest.status == 200 || resultPostRequest.status == 201){
-                            resultFunction.success = true;
-                            resultFunction.data = payloadToSendProduct;
-                            resultFunction.message = `[V] Produto atualizado com sucesso!`;
-                    }
-            }
-    }catch(e){
-               resultFunction.success = false;
-               resultFunction.data = null;
-                if(isAxiosError(e)){
-                     resultFunction.message =  e.response?.data.message;
+            await this.productDataAcess.bulkInsertShippedProducts(this.MOBILE, [payloadToSendProduct.codigo!, payloadToSendProduct.codigo!])
 
-                }else{
-                     resultFunction.message = `[X] Um ou mais erros ocorreram ao tentar processar o produto ${erpCodeProduct} ${e}`;
-                }
-                
-    }finally{
-        return resultFunction
-
-    }   
-
+            return { success: true, message: '' }
+        } catch (error) {
+            throw error
         }
-    
+
+    }
+
+    /**Envia produtos em lote */
+    async bulkShippingProduct() {
+
+        try {
+            // dados dos produtos para enviar para o mobile 
+            const dataProductErp = await this.productDataAcess.searchProductErp(this.PUBLICO);
+            // dados da configuracao do mapa para envio de produto 
+            const [dataMappProduct] = await this.productDataAcess.searchMappProducts(this.MOBILE);
+
+            const CHUNK_SIZE = 1000;
+            let acumulator = 0;
+
+            console.log(`[!] Encontrado ${dataProductErp.length} de registros de produtos.`)
+
+            const codigosErp = dataProductErp.map((i) => i.codigo);
+
+            for (let i = 0; i < dataProductErp.length; i += CHUNK_SIZE) {
+                const chunk = dataProductErp.slice(i, i + CHUNK_SIZE);
+                const payload = chunk.map((i) => {
+                    return this.mappingProductShipping.mappingToShipping(i, dataMappProduct)
+                })
+
+                acumulator += chunk.length;
+                await delay(1000, `[V] Enviando ${acumulator} de ${dataProductErp.length}...`)
+
+                await this.api.post("/bulk/produtos", payload);
+            }
+
+
+            for (let i = 0; i < codigosErp.length; i += CHUNK_SIZE) {
+                const chunk = codigosErp.slice(i, i + CHUNK_SIZE);
+
+                await this.productDataAcess.bulkInsertShippedProducts(this.MOBILE, chunk)
+            }
+
+
+
+        } catch (error) {
+            throw error
+        }
+
+    }
+
+    async bulkShippingProductUpdatedAt(updatedAt: string) {
+        try {
+            // dados dos produtos para enviar para o mobile 
+            const dataProductErp = await this.productDataAcess.searchProductErpUpdatedAt(this.PUBLICO, updatedAt);
+            // dados da configuracao do mapa para envio de produto 
+            const [dataMappProduct] = await this.productDataAcess.searchMappProducts(this.MOBILE);
+
+            const CHUNK_SIZE = 1000;
+            let acumulator = 0;
+
+            console.log(`[!] Encontrado ${dataProductErp.length} de registros de produtos.`)
+
+            for (let i = 0; i < dataProductErp.length; i += CHUNK_SIZE) {
+                const chunk = dataProductErp.slice(i, i + CHUNK_SIZE);
+                const payload = chunk.map((i) => {
+                    return this.mappingProductShipping.mappingToShipping(i, dataMappProduct)
+                })
+
+                acumulator += chunk.length;
+                await delay(1000, `[V] Enviando ${acumulator} de ${dataProductErp.length}...`)
+
+                await this.api.post("/bulk/produtos", payload);
+            }
+
+        } catch (error) {
+            throw error
+        }
+    }
+
+
 }

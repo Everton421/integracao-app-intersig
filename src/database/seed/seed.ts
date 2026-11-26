@@ -9,7 +9,6 @@ async function verifyConfigMappingProduct(){
     if(!configMappingProduct.length ){
       await dbConn.query( `INSERT INTO  ${MOBILE}.mapeamento_produtos  ( id , num_fabricante , num_original , sku ) VALUES (1,'num_fabricante','num_original','sku' );`);
     }
-
 }  
 
 export async function seed( ) {
