@@ -43,7 +43,7 @@ export class LoteSerieSetorShipping {
                     }
                 )
             } catch (e: any) {
-                console.log(`[X] Erro ao tentar enviar lote_serie_setor ID: ${id} ${e.response?.data}`)
+                console.log(`[X] Erro ao tentar enviar lote_serie_setor ID: ${id} `,e.response?.data   )
             }
         }
     }
