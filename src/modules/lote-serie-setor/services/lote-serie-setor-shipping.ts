@@ -29,12 +29,12 @@ export class LoteSerieSetorShipping {
             const { ESTOQUE, LOTE_SERIE, PRODUTO, SETOR, id,id_mobile  } = arrLotesSeriesSetor[0];
 
             try {
-                await api.post("/lote-serie-setor", {
+                await api.post("/bulk/lote-serie-setor", [{
                     setor: Number(SETOR),
                     produto: Number(PRODUTO),
                     lote_serie: Number(id_mobile),
                     estoque: Number(ESTOQUE)
-                },
+                }],
 
                     {
                         headers: {
