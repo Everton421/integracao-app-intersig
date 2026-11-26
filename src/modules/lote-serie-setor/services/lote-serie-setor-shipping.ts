@@ -85,7 +85,6 @@ export class LoteSerieSetorShipping {
 
         } catch (error) {
             throw error;
-
         }
     }
 
