@@ -8,7 +8,12 @@
           `
           CREATE DATABASE IF NOT EXISTS${database_mobile}; 
           `,
-         
+          `CREATE TABLE  IF NOT EXISTS ${database_mobile}.sync_timestamps  (
+              id int(11) NOT NULL AUTO_INCREMENT,
+              ultimo_envio datetime NOT NULL DEFAULT '2000-01-01 00:00:00',
+              PRIMARY KEY ( id )
+            ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+          `,
              `CREATE TABLE  IF NOT EXISTS ${database_mobile}.setores_enviados (
                id  int(11) NOT NULL AUTO_INCREMENT,
                id_mobile  varchar(255) NOT NULL DEFAULT '0',
@@ -16,8 +21,18 @@
                createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-               KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+             UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
            ) ENGINE=InnoDB AUTO_INCREMENT=0 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
+
+            `CREATE TABLE IF NOT EXISTS ${database_mobile}.tokens (
+                   id int(11) NOT NULL AUTO_INCREMENT,
+                   token text DEFAULT NULL,
+                   token_type varchar(20) DEFAULT 'Bearer',
+                   expires_in int(10) NOT NULL DEFAULT 0,
+                   expires_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+                   updated_at timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+                  PRIMARY KEY ( id )
+                  ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4; `,
 
              `CREATE TABLE  IF NOT EXISTS ${database_mobile}.fotos_enviadas (
               id  int(11) NOT NULL AUTO_INCREMENT,
@@ -35,7 +50,7 @@
                id_mobile  varchar(255) NOT NULL DEFAULT '0',
                codigo_sistema  varchar(255) DEFAULT '0',
                PRIMARY KEY ( id ),
-               KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+             UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
           ) ENGINE=InnoDB AUTO_INCREMENT=77 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
              `,
              `CREATE TABLE IF NOT EXISTS ${database_mobile}.mapeamento_produtos  (
@@ -81,7 +96,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
 
@@ -92,7 +107,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
 
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
@@ -103,7 +118,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
               `CREATE TABLE  IF NOT EXISTS ${database_mobile}.servicos_enviados  (
@@ -113,7 +128,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+               UNIQUE KEY  codigo_sistema  ( codigo_sistema , id_mobile )
                ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
               `CREATE TABLE  IF NOT EXISTS ${database_mobile}.tiposos_enviadas  (
@@ -123,7 +138,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
             `CREATE TABLE  IF NOT EXISTS ${database_mobile}.veiculos_enviados  (
@@ -133,7 +148,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+               UNIQUE KEY  codigo_sistema  ( codigo_sistema , id_mobile )
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
              `CREATE TABLE  IF NOT EXISTS ${database_mobile}.formaspagamento_enviados  (
@@ -143,7 +158,7 @@
                 createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
              ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
 
@@ -154,7 +169,7 @@
               createdAt timestamp NULL DEFAULT current_timestamp(),
                updatedAt timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
             PRIMARY KEY ( Id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
             ) ENGINE=InnoDB AUTO_INCREMENT=0 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
             `,
            ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.pedidos  (
@@ -174,7 +189,7 @@
                createdAt  timestamp NULL DEFAULT current_timestamp(),
                updatedAt  timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
               PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+               UNIQUE KEY  codigo_sistema  ( codigo_sistema , id_mobile )
             ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
 
              ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.requerimentos  (
@@ -184,7 +199,7 @@
                createdAt  timestamp NULL DEFAULT current_timestamp(),
                updatedAt  timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
               PRIMARY KEY ( id ),
-                KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+              UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
             ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
              
 ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.lotes_series_enviadas  (
@@ -194,7 +209,7 @@
                 createdAt  timestamp NULL DEFAULT current_timestamp(),
                 updatedAt  timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
                PRIMARY KEY ( id ),
-                 KEY  codigo_sistema  ( codigo_sistema , id_mobile )
+               UNIQUE  KEY  codigo_sistema  ( codigo_sistema , id_mobile )
             ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;`,
             
              ` CREATE TABLE IF NOT EXISTS  ${database_mobile}.product_mapping  (

@@ -13,7 +13,7 @@ test('service-send-sales-order', async (t) => {
             id: 1,
             id_evento: 1,
             id_message: '',
-            id_registro: 1944066,
+            id_registro: 154,
             setor: 0,
             status: 'PROCESSADO',
             tabela: 0,

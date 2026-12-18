@@ -486,4 +486,18 @@ export class SalesOrderRepository {
     return result.insertId;
   }
 
+
+    /**
+     *  Consulta os codigos dos pedidos alterados após a data informada
+     * @param updatedAt Data de ultima alteração.
+     */
+    static async findOrdersCodeUpdatedAt( updatedAt: string ):Promise< { CODIGO: number }[] >{
+
+     const sql = ` SELECT 
+                      CODIGO
+                      from ${VENDAS}.cad_orca  WHERE DATA_RECAD > ? `;
+  
+      const [rows] = await dbConn.query(sql, [updatedAt]);
+      return rows as { CODIGO: number }[] ;
+    }
 }

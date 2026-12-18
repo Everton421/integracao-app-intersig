@@ -1,6 +1,6 @@
 import dbConn, { VENDAS } from "../../database/connection/database-connection.ts";
 import { DateService } from "../../utils/date.ts";
-import { ServiceSyncSupplier } from "../supplier/service-sync-supplier.ts";
+import { ServiceSyncSupplierFactory } from "../supplier/service-sync-supplier-factory.ts";
 
 import { PurchaseOrderRepository } from "./repository-purchase-order.ts";
 
@@ -26,7 +26,8 @@ export class PurchaseOrderMapper {
                     console.log(`[X] Não foi encontrado registro do envio do fornecedor do pedido de compra codigo: ${systemCode}.`)
                 console.log(`[V] Tentando fazer o envio do  fornecedor[ERP] : ${erp_order.FORNECEDOR} ...`)
                 
-                const resultServiceSendSupplier = await ServiceSyncSupplier.syncData({ id_registro: erp_order.FORNECEDOR, criado_em: '', dados_json: '', id: 0, id_evento: 0, id_message: '', setor: 0, status: 'PENDENTE', tabela: 0, tabela_origem: '', tipo_evento: 'INSERT' })
+                const syncSupplierService = ServiceSyncSupplierFactory.create();
+                const resultServiceSendSupplier = await syncSupplierService.syncDataByEvent({ id_registro: erp_order.FORNECEDOR, criado_em: '', dados_json: '', id: 0, id_evento: 0, id_message: '', setor: 0, status: 'PENDENTE', tabela: 0, tabela_origem: 'cad_forn', tipo_evento: 'INSERT' })
                 if (resultServiceSendSupplier.success) {
                       console.log(`[V] Fornecedor [ERP] : ${erp_order.FORNECEDOR} enviado `)
 
@@ -103,7 +104,7 @@ export class PurchaseOrderMapper {
 
             const obj = {
                 codigo: systemCode,
-                id: '#C-' + systemCode,
+                id: '#' + systemCode,
                 id_externo: String(systemCode),
                 id_interno: String(systemCode),
                 fornecedor: {
@@ -134,9 +135,10 @@ export class PurchaseOrderMapper {
                 produtos: prod,
                 servicos: [],
                 parcelas: parcelas,
-                operacao: 'C',
                 setor: setor || 1,
-                filial: erp_order.FILIAL
+                filial: erp_order.FILIAL,
+                operacao:'COMPRA',
+                origem: 'EXTERNO'
 
             }
             return obj;

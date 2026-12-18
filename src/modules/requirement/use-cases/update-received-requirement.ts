@@ -1,6 +1,6 @@
 import { type table_enviados } from "../../../contracts/table-enviados.ts";
 import dbConn, { ESTOQUE, MOBILE, VENDAS } from "../../../database/connection/database-connection.ts";
-import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-setor-respository.ts";
+import { LoteSerieSectorRepository } from "../../lote-serie-setor/lote-serie-setor-respository.ts";
 import { ProdSectorDataAcess } from "../../product-sector/prod-sector-data-acess.ts";
 import { type erpRequeriment } from "../contracts/erpRequirement.ts";
 import { type EventRequirement } from "../contracts/event-requirement.ts";
@@ -10,8 +10,6 @@ import { UpdateRequirementErpService } from "../services/update-requirement-erp.
 
 export class UpdateReceivedRequirementService {
 
-                                         
-       
 
         /**
          * Função para receber os requerimento efetuado, cria os movimentos no sistema e movimenta o estoque dos produtos e das series.

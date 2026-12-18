@@ -1,8 +1,7 @@
 import { type event } from "../../../contracts/event.ts";
 import { ApiClient } from "../../../services/api-client.ts";
-import { api } from "../../../services/api.ts";
 import { delay } from "../../../utils/delay.ts";
-import { LoteSerieSectorRepository, type typeResultSynced } from "../repository/lote-serie-setor-respository.ts";
+import { LoteSerieSectorRepository, type typeResultSynced } from "../lote-serie-setor-respository.ts";
 
 type responseBulUpdateLoteSerieSector = {
     success: boolean,
@@ -29,7 +28,7 @@ export class LoteSerieSetorShipping {
             const { ESTOQUE, LOTE_SERIE, PRODUTO, SETOR, id,id_mobile  } = arrLotesSeriesSetor[0];
 
             try {
-                await api.post("/bulk/lote-serie-setor", [{
+                await this.api.post("/bulk/lote-serie-setor", [{
                     setor: Number(SETOR),
                     produto: Number(PRODUTO),
                     lote_serie: Number(id_mobile),

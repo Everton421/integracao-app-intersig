@@ -4,18 +4,18 @@ import { ProductDataAcess } from "../data-acess/product-data-acess.ts";
 import { MappingProductShipping } from "../mapping/mapping-product-shipping.ts";
 import { ProductShippingService } from "./product-shipping-service.ts";
 
-export class ProductShippingFactory{
-    static createProductShipping(){
+export class ProductShippingFactory {
+    static createProductShipping() {
         const mappingProductShipping = new MappingProductShipping();
-        const productDataAcess = new ProductDataAcess(dbConn);
+        const productDataAcess = new ProductDataAcess(dbConn, String(PUBLICO), String(MOBILE));
         const apiClient = new ApiClient();
 
-return new ProductShippingService(
-      mappingProductShipping,
-       productDataAcess,
-      String(PUBLICO),
-      String(MOBILE),
-      apiClient
-);
+        return new ProductShippingService(
+            mappingProductShipping,
+            productDataAcess,
+            String(PUBLICO),
+            String(MOBILE),
+            apiClient
+        );
     }
 }

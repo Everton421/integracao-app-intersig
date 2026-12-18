@@ -2,14 +2,51 @@ import { repositoryItensSalesOrder   } from "../repositories/repository-itens-pe
 import { DateService } from "../../../utils/date.ts";
 import dbConn, { MOBILE, VENDAS } from "../../../database/connection/database-connection.ts";
 import { SalesOrderRepository } from "../repositories/repository-pedido.ts";
-import { ServiceSendCustomer } from "../../customer/service-send-customer.ts";
+import { ServiceSyncCustomerFactory } from "../../customer/service-sync-customers-factory.ts";
 
 
 type typeresultDefaultSector = { SETOR:number};
 
+type payloadOrder = {
+    id: string;
+    id_externo: string;
+    id_interno: string;
+    vendedor: number;
+    situacao: string;
+    situacao_separacao: string;
+    status_separacao?: string;
+    contato: string;
+    descontos: number;
+    frete: number;
+    forma_pagamento: number;
+    observacoes: string;
+    observacoes2: string;
+    quantidade_parcelas: number;
+    total_geral: number;
+    total_produtos: number;
+    total_servicos: number;
+    cliente: {
+        codigo: number;
+    };
+    veiculo: number;
+    data_cadastro: string;
+    data_recadastro: string;
+    tipo_os: number;
+    enviado: string;
+    tipo: number;
+    produtos: any;
+    servicos: never[];
+    parcelas: any[];
+    setor: number;
+    filial: number;
+    operacao: string;
+    origem: string;
+}
 
 export class OrderMapper {
     static async mapping(codigo_sistema:number ){
+
+            const serviceSendCustomer = ServiceSyncCustomerFactory.create();
 
             const dateService = new DateService();
 
@@ -29,11 +66,8 @@ export class OrderMapper {
                 if(arrClient.length === 0 ){
                     console.log(`[X] Não foi encontrado registro do envio do cliente do pedido de venda [ERP] codigo: ${codigo_sistema} cliente ${erp_order.CLIENTE} .`)
                     console.log(`[V] Verificando possibilidade de envio do cliente[ERP] ${erp_order.CLIENTE}.`)
-                        const resultServiceSyncCustomer = await ServiceSendCustomer.send(erp_order.CLIENTE);  
-                        if(resultServiceSyncCustomer.success){
-                        }else{
-                            console.log(`[X] Não foi possivel enviar o cliente [ERP] ${erp_order.CLIENTE} do pedido ${codigo_sistema}, resultado da tentativa de envio ${resultServiceSyncCustomer.message}`)
-                        }
+                    await serviceSendCustomer.syncCustomerByCode(erp_order.CLIENTE);  
+                    
                             arrClient  = await SalesOrderRepository.findCustomerSalesOrder(erp_order.CLIENTE);
                               arrClient  = await SalesOrderRepository.findCustomerSalesOrder(erp_order.CLIENTE);
                             codigoClienteMobile = arrClient[0].id_mobile;
@@ -98,12 +132,12 @@ export class OrderMapper {
                             }
 
                             let tipo = 1;
-                            if( erp_order.TIPO == 3 ){
+                            if( erp_order.TIPO == 3 &&  Object.entries(erp_order) ){
                                 tipo = 3;
                             }
 
-                            const obj =  {        
-                                             id :  `#V-${codigo_sistema}` , 
+                            const obj:payloadOrder =  {        
+                                             id :  `#${codigo_sistema}` , 
                                              id_externo :   String(codigo_sistema)   ,
                                              id_interno :   String(codigo_sistema) ,
                                              vendedor :  erp_order.VENDEDOR ,
@@ -132,14 +166,15 @@ export class OrderMapper {
                                              produtos:  prod,
                                              servicos : [],
                                              parcelas :   parcelas,
-                                             operacao : 'V',
                                             setor: setor || 1, 
-                                            filial: erp_order.FILIAL
-                                        } as any
-                                        
-                                        if( erp_order.SIT_SEPAR != 'I'){
-                                            delete obj.status_separacao  
+                                            filial: erp_order.FILIAL,
+                                            operacao:'VENDA',
+                                            origem: 'EXTERNO'
+                                        }  
+                                        if( erp_order.SIT_SEPAR != 'I'   ){
+                                                delete obj.status_separacao;
                                         }
+
                                      return obj;
 
             }else{

@@ -9,12 +9,23 @@
     "start": "node --env-file .env --experimental-strip-types src/index.ts",
     "db:seed": "tsx --env-file .env --experimental-strip-types src/database/seed/seed.ts",
       
+    "test:auth":"node --env-file .env --experimental-strip-types src/modules/auth/__test__/get-acess-token.test.ts",
     
+    "test:bulk-sync-brand":"node --env-file .env --experimental-strip-types src/modules/brands/__test__/bulk-sync-brand.test.ts",
+    "test:sync-brand":"node --env-file .env --experimental-strip-types src/modules/brands/__test__/sync-brand.test.ts",
+    "test:sync-category":"node --env-file .env --experimental-strip-types src/modules/category/__test__/sync-category.test.ts",
+    "test:api-client":"node --env-file .env --experimental-strip-types src/services/__test__/api-client.test.ts",
+    "test:sync-customer":"node --env-file .env --experimental-strip-types src/modules/customer/__test__/sync-customer.test.ts", 
+    "test:sync-lote-serie":"node --env-file .env --experimental-strip-types src/modules/lotes-series/__test__/sync-lote-serie.test.ts", 
+    "publish:lote-serie":"tsx --env-file .env --experimental-strip-types src/scripts/publish-lote-serie.ts",
+    "test:sync-product":"node --env-file .env --experimental-strip-types src/modules/products/__test__/sync-product.test.ts", 
+    "test:purchase-order":"node --env-file .env --experimental-strip-types src/modules/purchase-order/__test__/service-send-purchase-order.test.ts", 
+    "test:sales-order":"node --env-file .env --experimental-strip-types src/modules/sales-order/__test__/service-send-sales-order.test.ts", 
+
+
     "sync:recover": "tsx --env-file .env --experimental-strip-types src/modules/sync/script/recover.ts",
     "sync:status": "tsx --env-file .env --experimental-strip-types src/modules/sync/script/watermark-status.ts",
-
-    
-    
+ 
     "script:send-lotes-series-setor" :"tsx --env-file .env --watch  --experimental-strip-types src/scripts/send-lotes-series-setor.ts",
     "script:send-lotes-series" :"tsx --env-file .env --watch  --experimental-strip-types src/scripts/send-lotes-series.ts",
     "script:send-categories" :"tsx --env-file .env --watch  --experimental-strip-types src/scripts/send-categorias.ts",
@@ -24,8 +35,7 @@
     "script:send-produtos" :"tsx --env-file .env --watch  --experimental-strip-types src/scripts/send-produtos.ts",
     "script:send-setores" :"tsx --env-file .env --watch  --experimental-strip-types src/scripts/send-setores.ts",
 
-
-"health": "node --env-file .env --watch --experimental-strip-types src/api-monitor/api-monitor.ts"
+    "health": "node --env-file .env --watch --experimental-strip-types src/api-monitor/api-monitor.ts"
   },
   "keywords": [],
   "author": "",

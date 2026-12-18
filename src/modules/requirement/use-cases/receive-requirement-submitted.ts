@@ -1,6 +1,6 @@
 import dbConn, { ESTOQUE, MOBILE, PUBLICO } from "../../../database/connection/database-connection.ts";
-import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-setor-respository.ts";
-import { LoteSerieRepository } from "../../lotes-series/repository/lote-serie-repository.ts";
+import { LoteSerieSectorRepository } from "../../lote-serie-setor/lote-serie-setor-respository.ts";
+import { LoteSerieRepository } from "../../lotes-series/lote-serie-repository.ts";
 import { ProdSectorDataAcess } from "../../product-sector/prod-sector-data-acess.ts";
 import { type EventRequirement } from "../contracts/event-requirement.ts";
 import { RequirementDataAcess } from "../requirement-data-acess.ts";
@@ -19,7 +19,7 @@ export class ReceiveRequirementSubmitted {
          
         let resultFunction = { success: false, message: null } as { success: boolean; message: string | null };
             
-        const loteSerieRepository = new LoteSerieRepository(dbConn, ESTOQUE, MOBILE, PUBLICO);
+        const loteSerieRepository = new LoteSerieRepository(dbConn, PUBLICO,  MOBILE  );
 
         const connection = await dbConn.getConnection();
           const processStockErp = new ProcessStockErp(
@@ -59,7 +59,7 @@ export class ReceiveRequirementSubmitted {
                                      for( const serieReq of itenRequiriment.lotes_series ){
 
                                             // obtem o codigo da serie vindo da tabela de enviados.
-                                            const [{ codigo_sistema  }] = await loteSerieRepository.findLoteSerieSyncedIn([serieReq.lote_serie]);
+                                            const [{ codigo_sistema  }] = await loteSerieRepository.findSyncedIn([serieReq.lote_serie]);
                                               
                                             if(!codigo_sistema) {
                                                 console.log(`[!] Lote serie Mobile: ${serieReq.lote_serie} não possui vinculo com o sistema`);

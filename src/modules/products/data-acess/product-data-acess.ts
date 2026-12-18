@@ -1,15 +1,20 @@
 import { type ResultSetHeader, type  Pool } from "mysql2/promise";
 import { type table_enviados } from "../../../contracts/table-enviados.ts";
+import { type IRepository } from "../../../contracts/IRepository.ts";
 import { type ChangedQuery, type ChangePage } from "../../sync/contracts/changed-page.ts";
 import { type dataProductErpForShipping } from "../interfaces/data-product-erp-for-shipping.ts";
 import { type dataTableMappProduct } from "../interfaces/data-table-mapp-product.ts";
 
 
-export class ProductDataAcess { 
-    private connection :Pool
+export class ProductDataAcess implements IRepository<dataProductErpForShipping> {
+    private connection: Pool
+    private publicDatabase: string
+    private mobileDatabase: string
 
-    constructor(connection: Pool){
-        this.connection = connection; 
+    constructor(connection: Pool, publicDatabase = '', mobileDatabase = '') {
+        this.connection = connection;
+        this.publicDatabase = publicDatabase;
+        this.mobileDatabase = mobileDatabase;
     }
 
     private buildProductSelect(publicDatabase: string): string {
@@ -46,7 +51,7 @@ export class ProductDataAcess {
     /**
      * 
      * @param publicDatabase banco de dados PUBLICO.
-     * @param code Parametro opcional, caso preenchido a função ira buscar os dados do produto.
+     * @param code Parametro opcional, caso preenchido a fun��o ira buscar os dados do produto.
      * @returns 
      */
     async  searchProductErp(publicDatabase:string, code?:number ){
@@ -81,7 +86,7 @@ export class ProductDataAcess {
         }
 
     /**
-     * Busca produtos alterados em uma janela de tempo usando paginação keyset.
+     * Busca produtos alterados em uma janela de tempo usando pagina��o keyset.
      * Ordena por DATA_RECAD + CODIGO para manter o cursor consistente.
      */
     async findChangedSince(publicDatabase: string, query: ChangedQuery): Promise<ChangePage<dataProductErpForShipping>> {
@@ -191,14 +196,67 @@ async bulkInsertShippedProducts(mobileDatabase:string,  erpCodeProducts:number[]
 
     
 
-async searchMappProducts(mobileDatabase: string  ){
+async searchMappProducts(mobileDatabase: string = this.mobileDatabase  ){
 
         const sql=`SELECT * FROM ${mobileDatabase}.mapeamento_produtos  WHERE ID = 1;`;
                  const [resultVerifyProduct] = await this.connection.query(sql);
               return resultVerifyProduct as dataTableMappProduct[]; 
     }
 
+    async findSyncedByErpCode(idRegistro: number): Promise<table_enviados[]> {
+        const [result] = await this.connection.query(
+            `SELECT * FROM ${this.mobileDatabase}.produtos_enviados WHERE codigo_sistema = ?;`,
+            [idRegistro]
+        );
+        return result as table_enviados[];
+    }
 
+    async findErpByCode(idRegistro: number): Promise<dataProductErpForShipping[]> {
+        return this.searchProductErp(this.publicDatabase, idRegistro);
+    }
 
-        
+    async findAll(): Promise<dataProductErpForShipping[]> {
+        return this.searchProductErp(this.publicDatabase);
+    }
+
+    async deleteSyncedByErpCode(idRegistro: number): Promise<ResultSetHeader> {
+        const [result] = await this.connection.query(
+            `DELETE FROM ${this.mobileDatabase}.produtos_enviados WHERE codigo_sistema = ?;`,
+            [idRegistro]
+        );
+        return result as ResultSetHeader;
+    }
+
+    async upInsertSynced(responseCode: any, idRegistro: number): Promise<ResultSetHeader> {
+        const [result] = await this.connection.query(
+            `INSERT INTO ${this.mobileDatabase}.produtos_enviados SET id_mobile = ?, codigo_sistema = ? ON DUPLICATE KEY UPDATE codigo_sistema = ?;`,
+            [responseCode, idRegistro, idRegistro]
+        );
+        return result as ResultSetHeader;
+    }
+
+    async findErpUpdatedAt(updatedAt: string): Promise<dataProductErpForShipping[]> {
+        return this.searchProductErpUpdatedAt(this.publicDatabase, updatedAt);
+    }
+ 
+    async bulkUpInsertSynced(data: { mobileCode: number; erpCode: number }[]): Promise<ResultSetHeader | void> {
+        if (!data.length) return;
+
+        const placeholders: string[] = [];
+        const values: number[] = [];
+
+        for (const item of data) {
+            placeholders.push("( ? , ? )");
+            values.push(item.mobileCode, item.erpCode);
+        }
+
+        const sql = `INSERT INTO ${this.mobileDatabase}.produtos_enviados (id_mobile, codigo_sistema) VALUES
+            ${placeholders.join(', ')}
+            ON DUPLICATE KEY UPDATE
+                id_mobile = VALUES(id_mobile),
+                codigo_sistema = VALUES(codigo_sistema)`;
+
+        const [result] = await this.connection.query(sql, values);
+        return result as ResultSetHeader;
+    }
 }

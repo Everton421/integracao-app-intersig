@@ -1,4 +1,4 @@
-import { LoteSerieSectorRepository } from "../../lote-serie-setor/repository/lote-serie-setor-respository.ts";
+import { LoteSerieSectorRepository } from "../../lote-serie-setor/lote-serie-setor-respository.ts";
 import { ProdSectorDataAcess } from "../../product-sector/prod-sector-data-acess.ts";
  
 

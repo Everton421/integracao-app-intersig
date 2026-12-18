@@ -1,5 +1,5 @@
-import { LoteSerieShoppingFactory } from "../modules/lotes-series/service/lote-serie-shipping-factory.ts";
+import { ServiceSyncLoteSerieFactory } from "../modules/lotes-series/service-sync-lote-serie-factory.ts";
 
- const loteSerieShipping = LoteSerieShoppingFactory.createShipping();
+const loteSerieShipping = ServiceSyncLoteSerieFactory.create();
 
- await loteSerieShipping.bulkShippingLoteSerie()
+await loteSerieShipping.syncDatabulkOperation();

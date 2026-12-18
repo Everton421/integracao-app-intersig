@@ -1,10 +1,10 @@
-
+export type tipo_evento = 'INSERT' | 'UPDATE' | 'DELETE'
  
 export interface event {
     id:number
     tabela_origem: string
     id_registro: number
-    tipo_evento: 'INSERT' | 'UPDATE' | 'DELETE'
+    tipo_evento: tipo_evento
     dados_json: string | null
     status: 'PENDENTE' | 'PROCESSADO' | 'ERRO'
     setor:number | 0

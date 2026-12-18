@@ -1,55 +1,61 @@
-import { type event } from "../../contracts/event.ts";
-import { type table_enviados } from "../../contracts/table-enviados.ts";
-import dbConn, { MOBILE } from "../../database/connection/database-connection.ts";
-import { DeleteBrandService } from "./delete-brand-service.ts";
-import { ServiceSendBrand } from "./service-send-brand.ts";
-import { ServiceUpdateBrand } from "./service-update-brand.ts";
+import { ApiClient } from "../../services/api-client.ts";
+import { type cad_pmar } from "./contracts/cad_pmar.ts";
+import { type IInputCreateMobileBrand, type IResponseCreateMobileBrand } from "./contracts/marcas-mobile.ts";
+import { BaseSyncDriver } from "../../drivers/base-sync-driver.ts";
+import { type IRepository } from "../../contracts/IRepository.ts";
 
 
+export class ServiceSyncbrand extends BaseSyncDriver<cad_pmar> {
 
-export class ServiceSyncbrand {
-        static async syncData(event: event) {
-                let resultFunction = { success: false, message: null } as { success: boolean, message: string | null };
+        private api: ApiClient;
 
-                try {
-
-                        const [resultVerifySendedBrand] = await dbConn.query(`SELECT * FROM ${MOBILE}.marcas_enviadas WHERE codigo_sistema = '${event.id_registro}';`)
-                        const arrVerifySendedBrand = resultVerifySendedBrand as table_enviados[]
-
-                        if (event.tipo_evento === 'DELETE') {
-                                const resultDeleteBrandService = await DeleteBrandService.delete(event.id_registro)
-                                resultFunction.success = resultDeleteBrandService.success
-                                resultFunction.message = resultDeleteBrandService.message
-                        }
-
-                        if (event.tipo_evento === 'UPDATE') {
-                                if (arrVerifySendedBrand.length > 0) {
-                                        const { id_mobile } = arrVerifySendedBrand[0];
-                                        const resultUpdateBrand = await ServiceUpdateBrand.update(event.id_registro, id_mobile)
-                                        resultFunction.success = resultUpdateBrand.success
-                                        resultFunction.message = resultUpdateBrand.message
-
-                                }
-                        }
-
-                        if (event.tipo_evento === 'INSERT') {
-                                if (arrVerifySendedBrand.length > 0) {
-                                        resultFunction.success = false
-                                        resultFunction.message = `[X] marca[ERP] ${event.id_registro} já foi enviada.`
-
-                                } else {
-                                        const resultServiceSendBrand = await ServiceSendBrand.send(event.id_registro);
-                                        resultFunction.success = resultServiceSendBrand.success
-                                        resultFunction.message = resultServiceSendBrand.message
-                                }
-
-                        }
-                } catch (e) {
-                        resultFunction.success = false;
-                        resultFunction.message = String(e);
-                } finally {
-                        return resultFunction
-                }
-
+        constructor(api: ApiClient, repository: IRepository<cad_pmar>) {
+                super(repository);
+                this.api = api;
         }
+
+        mappingToShipping(erpBrand: cad_pmar): IInputCreateMobileBrand {
+                return {
+                        ativo: 'S',
+                        codigo: erpBrand.CODIGO,
+                        descricao: String(erpBrand.DESCRICAO) ,
+                        id: String(erpBrand.CODIGO)
+                }
+        }
+         async  bulkSubmitRequest(data: IInputCreateMobileBrand[]): Promise<any[]> {
+                        const reponseCreatebrand = await this.api.post<IResponseCreateMobileBrand[]>("/bulk/marcas", data);
+                        return reponseCreatebrand.data
+        }
+
+
+        async submitRequest(erpbrand: cad_pmar) {
+                try {
+                        const payload = this.mappingToShipping(erpbrand);
+                        const reponseCreatebrand = await this.api.post<IResponseCreateMobileBrand>("/marcas", payload);
+                        return reponseCreatebrand.data
+                } catch (error) {
+                        throw error;
+                }
+        }
+        async updateRequest(erpbrand: cad_pmar) {
+                try {
+                        const payload = this.mappingToShipping(erpbrand);
+                        const reponseUpdatebrand = await this.api.put<IResponseCreateMobileBrand>("/marcas", payload);
+                        return reponseUpdatebrand.data
+                } catch (error) {
+                        throw error;
+                }
+        }
+        async deleteByCodeRequest(mobileCode: number) {
+                try {
+                        const reponseUpdatebrand = await this.api.delete<{ success: boolean, message: string }>(`/marcas/${mobileCode}`);
+                        return reponseUpdatebrand.data
+                } catch (error) {
+                        throw error;
+                }
+        }
+
+   
+
+
 }

@@ -8,6 +8,7 @@ import { type cad_comp } from "./contracts/cad_comp.ts"
 import {type cad_orca } from "../sales-order/contracts/cad_orca.ts"
 import {type par_comp } from "./contracts/par_comp.ts"
 import {type pro_comp } from "./contracts/pro_comp.ts"
+import { type ResponseOrderRequest } from "../sales-order/contracts/order-request.ts"
 
 
 type resultForn = { CODIGO: number, id_mobile: number }
@@ -62,8 +63,8 @@ export interface IPedidoSistema {
 
 export class PurchaseOrderRepository{
 
-static async   updateSeparationPurchaseOrder(orcamento: IPedidoSistema, codigoPedido: number) {
-  const produtos = orcamento.produtos as IProdutoPedidoSistema[];
+static async   updateSeparationPurchaseOrder(orcamento: ResponseOrderRequest, codigoPedido: number) {
+  const produtos = orcamento.produtos  ;
   let  resultFunction  =  { success: true, message: ''};
   try{
 

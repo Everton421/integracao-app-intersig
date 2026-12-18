@@ -1,7 +1,7 @@
 import express, { type Request } from 'express';
-import { ReceiveLoteSerieSetor, type LoteSerieSetorInput   } from "./modules/lote-serie-setor/services/service-receive-lote-serie-setor.ts";
+import { type LoteSerieSetorInput } from "./modules/lote-serie-setor/services/service-receive-lote-serie-setor.ts";
 import { type EventLoteSerie } from "./modules/lotes-series/contracts/event-lote-serie.ts";
-import { ReceiveLoteSerieService } from "./modules/lotes-series/service/service-receive-lote-serie.ts";
+import { ReceiveLoteSerieFactory } from "./modules/lotes-series/services/receive-lote-serie-factory.ts";
 import { type message_movimento_produtos } from "./modules/product-movment/contracts/message-movimentos-produtos.ts";
 import { insertMvto_produtos } from "./modules/product-movment/repository-movimentos.ts";
 import { ReceiveRequirementSubmitted } from "./modules/requirement/use-cases/receive-requirement-submitted.ts";
@@ -13,15 +13,16 @@ import { consumer_sistema } from "./services/consumer-sistema.ts";
 
 import { type ResultSetHeader } from "mysql2";
 import path from 'node:path';
-import dbConn, { ESTOQUE, MOBILE } from "./database/connection/database-connection.ts";
-import { seed } from "./database/seed/seed.ts";
-import { ProdSectorDataAcess } from "./modules/product-sector/prod-sector-data-acess.ts";
+import dbConn, {   MOBILE } from "./database/connection/database-connection.ts";
+ 
 import { type message_prod_setor } from "./modules/product-sector/interfaces/message-prod-setor.ts";
 import { ProdSectorFactory } from "./modules/product-sector/prod-sector-factory.ts";
 import { ReceiveProdSector } from "./modules/product-sector/receive-prod-sector-service.ts";
 import { ProductShippingFactory } from "./modules/products/services/product-shipping-factory.ts";
 import { UpdateReceivedRequirementService } from "./modules/requirement/use-cases/update-received-requirement.ts";
 import { ReceiveLoteSerieSetorFactory } from './modules/lote-serie-setor/services/receive-lote-serie-setor-factory.ts';
+import { SeedStructureTables } from './database/seed/seed.ts';
+import { SyncTimestampsRepository } from './modules/sync-timestamps/sync-timestamps-repository.ts';
  
 
 
@@ -39,6 +40,8 @@ type metadataRequest = {
       const prodSectorShippingService = ProdSectorFactory.createProdSectorShippingService();
       
       const receiveLoteSerieSetor = ReceiveLoteSerieSetorFactory.createService();
+      const receiveLoteSerieService = ReceiveLoteSerieFactory.create();
+
 
 
   // consumer sistema   
@@ -53,10 +56,10 @@ type metadataRequest = {
 
  await consumerMobile('movimentosprodutos.inserido', insertMvto_produtos, true)
 
- await consumerMobile('lotesserie.inserido', ReceiveLoteSerieService.receiveByEvent, true);
+ await consumerMobile('lotesserie.inserido', receiveLoteSerieService.receiveByEvent.bind(receiveLoteSerieService), true);
  
 
- await consumerMobile('loteseriesetor.atualizado',  receiveLoteSerieSetor.receiveByEvent , true);
+ await consumerMobile('loteseriesetor.atualizado',  receiveLoteSerieSetor.receiveByEvent.bind(receiveLoteSerieSetor) , true);
 
 
  await consumerMobile('requerimento.inserido',ReceiveRequirement.receive, true);
@@ -108,8 +111,7 @@ app.post("/webhook", async (req: Request, res) => {
 
       if (metadata.event == 'lotesserie.inserido') {
             const data = req.body.data as EventLoteSerie;
-
-            await ReceiveLoteSerieService.receiveByEvent(data);
+            await receiveLoteSerieService.receiveByEvent(data);
       }
       if (metadata.event == 'loteseriesetor.atualizado') {
             const data = req.body.data as LoteSerieSetorInput;
@@ -162,5 +164,9 @@ app.get('/produtos', (req, res ) =>{
 app.listen(port, () => {
       console.log(`Server is running port: ${port}! `)
 })
-await seed()
+
+
+const seedStructureTables = new SeedStructureTables(dbConn,MOBILE, new SyncTimestampsRepository(dbConn, MOBILE));
+
+await seedStructureTables.create();
  

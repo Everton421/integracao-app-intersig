@@ -1,4 +1,4 @@
-export interface cad_serv { 
+﻿export interface cad_serv { 
 CODIGO:number
 APLICACAO:string
 GRUPO:number
@@ -16,5 +16,5 @@ NO_SITE:'S' | 'N'
 OUTRO_COD:string
 DESCRICAO:string
 DESTACAR: 'S' | 'N'
- 
+updated_at?: string
 }

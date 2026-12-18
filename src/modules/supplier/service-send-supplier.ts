@@ -1,4 +1,4 @@
-import { type ResultSetHeader } from "mysql2";
+﻿import { type ResultSetHeader } from "mysql2";
 import dbConn, { MOBILE } from "../../database/connection/database-connection.ts";
 import { SupplierRequest } from "./supplier-request.ts";
 import { type cad_forn } from "./contracts/cad_forn.ts";

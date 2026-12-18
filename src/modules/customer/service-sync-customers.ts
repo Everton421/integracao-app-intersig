@@ -1,46 +1,87 @@
-import { type event } from "../../contracts/event.ts";
-import { type table_enviados } from "../../contracts/table-enviados.ts";
-import dbConn, { MOBILE } from "../../database/connection/database-connection.ts";
-import { DeleteCustomerService } from "./delete-customer-service.ts";
-import { ServiceSendCustomer } from "./service-send-customer.ts";
-import { ServiceUpdateCustomer } from "./service-update-customer.ts";
+import { type IRepository } from "../../contracts/IRepository.ts";
+import { BaseSyncDriver } from "../../drivers/base-sync-driver.ts";
+import { ApiClient } from "../../services/api-client.ts";
+import { type cad_clie } from "./contracts/cad_clie.ts";
+import { type inputPostCustomer, type resultRequestPostCustomer } from "./contracts/cliente-mobile.ts";
 
-export class ServiceSyncCustomers {
-        static async syncData(event: event) {
-                let resultFunction = { success: false, message: null } as { success: boolean, message: string | null };
 
-                try {
+export class ServiceSyncCustomers extends BaseSyncDriver<cad_clie> {
 
-                        const [resultVerifySendedCustomer] = await dbConn.query(`SELECT * FROM ${MOBILE}.clientes_enviados WHERE codigo_sistema = '${event.id_registro}';`)
-                        const arrVerifySendedCustomer = resultVerifySendedCustomer as table_enviados[]
+        private api: ApiClient;
 
-                        if (event.tipo_evento === 'DELETE') {
-                                const resultDeleteCustomerService = await DeleteCustomerService.delete(event.id_registro)
-                                resultFunction.success = resultDeleteCustomerService.success
-                                resultFunction.message = resultDeleteCustomerService.message
-                        }
+        constructor(api: ApiClient, repository: IRepository<cad_clie>) {
+                super(repository);
+                this.api = api;
+        }
 
-                        if (event.tipo_evento === 'UPDATE' || event.tipo_evento === 'INSERT' ) {
-                                if (arrVerifySendedCustomer.length > 0) {
-                                        const { id_mobile } = arrVerifySendedCustomer[0];
-                                        const resultUpdateCustomer = await ServiceUpdateCustomer.update(event.id_registro, id_mobile)
-                                        resultFunction.success = resultUpdateCustomer.success
-                                        resultFunction.message = resultUpdateCustomer.message
-                                }else{
-                                        console.log(`[X] Recebido evento ${event.tipo_evento} ID: ${event.id_registro} da tabela ${event.tabela_origem}, porem o registro ainda nao foi enviado.`)
-                                         const resultServiceSendCustomer = await ServiceSendCustomer.send(event.id_registro);
-                                        resultFunction.success = resultServiceSendCustomer.success
-                                        resultFunction.message = resultServiceSendCustomer.message
-                                }
-                        }
-
-                       
-                } catch (e) {
-                        resultFunction.success = false;
-                        resultFunction.message = String(e);
-                } finally {
-                        return resultFunction
+        mappingToShipping(customerErp: cad_clie): inputPostCustomer {
+                const { CODIGO, NOME, CELULAR, CEP, ENDERECO, RG, NUMERO, CPF, CIDADE, DATA_CADASTRO, DATA_RECAD, VENDEDOR, BAIRRO, ESTADO, ATIVO } = customerErp;
+                return {
+                        codigo: Number(CODIGO),
+                        id: String(CODIGO),
+                        celular: String(CELULAR),
+                        nome: String(NOME),
+                        cep: String(CEP),
+                        endereco: String(ENDERECO),
+                        ie: String(RG),
+                        numero: String(NUMERO),
+                        cnpj: String(CPF),
+                        cidade: String(CIDADE),
+                        data_cadastro: DATA_CADASTRO,
+                        data_recadastro: DATA_RECAD,
+                        vendedor: Number(VENDEDOR),
+                        bairro: String(BAIRRO),
+                        estado: String(ESTADO),
+                        ativo: String(ATIVO) as 'S' | 'N'
                 }
+        }
 
+
+        async deleteByCodeRequest(code: number): Promise<{ success: boolean; message: string; }> {
+                const response = await this.api.delete<{ success: boolean, message: string }>(`/clientes/${code}`);
+                return response.data
+        }
+
+        async submitRequest(data: any) {
+                const payload = this.mappingToShipping(data);
+                const response = await this.api.post<resultRequestPostCustomer>("/clientes", payload);
+                return response.data
+        }
+
+        async updateRequest(data: cad_clie) {
+                const payload = this.mappingToShipping(data);
+                const response = await this.api.put<resultRequestPostCustomer>("/clientes", payload);
+                return response.data
+        }
+
+
+        async bulkSubmitRequest(data: inputPostCustomer[]): Promise<resultRequestPostCustomer[]> {
+                const response = await this.api.post<resultRequestPostCustomer[]>("/bulk/clientes", data);
+                return response.data
+        }
+        /**
+         * Envia o cliente pelo codigo interno do sistema
+         * @param code 
+         */
+        async syncCustomerByCode( code:number  ){
+               await super.syncDataByEvent({
+                id: 1,
+                tabela_origem: 'cad_clie',
+                id_registro : code,
+                tipo_evento: 'INSERT',
+                dados_json: null,
+                status: 'PENDENTE',
+                setor: 0,
+                tabela: 0,
+                id_message: null,
+                id_evento: 1,
+                criado_em: '2026-01-01',
+                })
         }
 }
+
+
+
+
+
+

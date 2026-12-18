@@ -1,12 +1,10 @@
 import amqplib, { type Channel, type Message } from 'amqplib';
 import { type event } from "../contracts/event.ts";
-import { ServiceSyncbrand } from "../modules/brands/service-sync-brands-.ts";
-import { ServiceSyncCategories } from "../modules/category/service-sync-categories.ts";
-import { ServiceSyncCustomers } from "../modules/customer/service-sync-customers.ts";
-import { ServiceSyncService } from "../modules/service/service-sync-service.ts";
-import { ServiceSyncSector } from "../modules/sector/service-sync-sector.ts";
-import { ServiceSyncServiceType } from "../modules/service-type/service-sync-service-type.ts";
-import { ServiceSyncSupplier } from '../modules/supplier/service-sync-supplier.ts';
+import { ServiceSyncCategoryFactory } from "../modules/category/service-sync-categories-factory.ts";
+import { ServiceSyncServiceFactory } from "../modules/service/service-sync-service-factory.ts";
+import { ServiceSyncSectorFactory } from "../modules/sector/service-sync-sector-factory.ts";
+import { ServiceSyncServiceTypeFactory } from "../modules/service-type/service-sync-service-type-factory.ts";
+import { ServiceSyncSupplierFactory } from '../modules/supplier/service-sync-supplier-factory.ts';
 import { ServiceSendPurchaseOrder } from '../modules/purchase-order/service-send-purchase-order.ts';
 import { ServiceSyncSalesOrder } from '../modules/sales-order/services/service-sync-sales-orders.ts';
 import { delay } from '../utils/delay.ts';
@@ -15,12 +13,30 @@ import { ServiceSyncRequeriment } from '../modules/requirement/service-sync-requ
 import { ProductShippingService } from '../modules/products/services/product-shipping-service.ts';
 import { ProdSectorShippingService } from '../modules/product-sector/prod-sector-shipping-service.ts';
 import { LoteSerieSectorFactory } from '../modules/lote-serie-setor/services/lote-serie-sector-factory.ts';
-import { LoteSerieShoppingFactory } from '../modules/lotes-series/service/lote-serie-shipping-factory.ts';
-import { CheckpointService } from './checkpoint-service.ts';
+ 
 import { ReconciliationErpService } from './reconciliation-erp-service.ts';
-import { api } from './api.ts';
+import { ServiceSyncBrandFactory } from '../modules/brands/service-sync-brands-factory.ts';
+import { ServiceSyncCustomerFactory } from '../modules/customer/service-sync-customers-factory.ts';
+import { ServiceSyncLoteSerieFactory } from '../modules/lotes-series/service-sync-lote-serie-factory.ts';
+import { VehicleShippingFactory } from '../modules/vehicles/vehicle-shipping-factory.ts';
+import { ApiClient } from './api-client.ts';
+import { SyncTimestampsRepository } from '../modules/sync-timestamps/sync-timestamps-repository.ts';
+import dbConn, { MOBILE } from '../database/connection/database-connection.ts';
 
 const RECONNECT_DELAY = 5000;
+
+const syncBrandService  = ServiceSyncBrandFactory.create();
+const syncCategoryService = ServiceSyncCategoryFactory.create();
+const serviceSyncCustomers = ServiceSyncCustomerFactory.create();
+const syncSectorService = ServiceSyncSectorFactory.create();
+const syncServiceService = ServiceSyncServiceFactory.create();
+const syncServiceTypeService = ServiceSyncServiceTypeFactory.create();
+const syncSupplierService = ServiceSyncSupplierFactory.create();
+const syncVehicleService = VehicleShippingFactory.create();
+const api = new ApiClient();
+
+const syncTimestampsRepository = new SyncTimestampsRepository(dbConn,MOBILE);
+
 
 function isNetworkOrServiceUnavailable(error: any): boolean {
   const code = error?.code || error?.cause?.code;
@@ -33,6 +49,7 @@ function isNetworkOrServiceUnavailable(error: any): boolean {
 
   return false;
 }
+
 
 // Bloqueio global único (evita múltiplas chamadas simultâneas)
 let isRecovering = false;
@@ -58,8 +75,12 @@ async function handleApiOutage(msg: Message, channel: Channel) {
 
   // Com a API de volta, executa a busca por data no ERP
   try {
-    const lastSync = await CheckpointService.getLastSync();
-    await ReconciliationErpService.sendDataAfter(lastSync);
+     const [ { ultimo_envio }] = await syncTimestampsRepository.getLastSync();
+
+      await ReconciliationErpService.sendDataAfter( new Date(ultimo_envio) );
+       await syncTimestampsRepository.upInsert();
+     
+
   } catch (err) {
     console.error("[!] Erro durante reconciliação pós-queda:", err);
   }
@@ -77,7 +98,7 @@ export async function consumer_sistema(
 ): Promise<void> {
 
   const loteSerieSectorShipping = LoteSerieSectorFactory.createLoteSerieShopping();
-  const loteSerieShipping = LoteSerieShoppingFactory.createShipping();
+  const loteSerieShipping =await ServiceSyncLoteSerieFactory.create();
 
   const URL = process.env.BROKER_URL_SISTEMA;
   const EXCHANGE = process.env.EXCHANGE_NAME_SISTEMA!;
@@ -90,8 +111,8 @@ export async function consumer_sistema(
   async function startConsumer() {
     // 1. Tenta reconciliar ao iniciar a aplicação
     try {
-      const lastSync = await CheckpointService.getLastSync();
-      await ReconciliationErpService.sendDataAfter(lastSync);
+     const [ { ultimo_envio }] = await syncTimestampsRepository.getLastSync();
+      await ReconciliationErpService.sendDataAfter(new Date(ultimo_envio));
     } catch (error) {
       console.error("[!] Falha na sincronização inicial por data. O worker continuará para conectar no broker.", error);
     }
@@ -135,7 +156,7 @@ export async function consumer_sistema(
          
         switch (data.tabela_origem) {
           case 'lotes_series':
-            await loteSerieShipping.shippingByEvent(data);
+            await loteSerieShipping.syncDataByEvent(data);
             break;
           case 'requerimentos': 
             await delay(delaySyncData);
@@ -146,33 +167,36 @@ export async function consumer_sistema(
             break;
           case 'cad_prod':
             await delay(delaySyncData);
-            await productShippingService.shippingProduct(data.id_registro);
+            await productShippingService.syncDataByEvent(data);
             break;
           case 'cad_serv':
-            await ServiceSyncService.syncData(data);
+            await syncServiceService.syncDataByEvent(data);
             break;
           case 'tipos_os':
-            await ServiceSyncServiceType.syncData(data);
+            await syncServiceTypeService.syncDataByEvent(data);
             break;
           case 'setores':
-            await ServiceSyncSector.syncData(data);
+            await syncSectorService.syncDataByEvent(data);
             break;
           case 'prod_setor':
             await retryAsync(() => prodSectorShippingService.shippingProdSector(data.id_registro, data.setor));
             break;
           case 'cad_clie':
             await delay(delaySyncData);
-            await ServiceSyncCustomers.syncData(data);
+            await serviceSyncCustomers.syncDataByEvent(data);
             break;
           case 'cad_pgru':
-            await ServiceSyncCategories.syncData(data);
+            await syncCategoryService.syncDataByEvent(data);
             break;
           case 'cad_pmar':
-            await ServiceSyncbrand.syncData(data);
+            await syncBrandService.syncDataByEvent(data);
             break;
           case 'cad_forn': 
             await delay(delaySyncData);
-            await ServiceSyncSupplier.syncData(data);
+            await syncSupplierService.syncDataByEvent(data);
+            break;
+          case 'cad_veic':
+            await syncVehicleService.syncDataByEvent(data);
             break;
           case 'cad_orca':
             await delay(delaySyncData);
@@ -188,7 +212,9 @@ export async function consumer_sistema(
 
         // Se chegou até aqui com sucesso, dá ACK na mensagem e atualiza o checkpoint
         channel.ack(msg);
-        await CheckpointService.setLastSync(new Date());
+ 
+          // atualiza data de ultimo envio
+       const resultUpinsert = await syncTimestampsRepository.upInsert();
 
       } catch (e: any) {
         console.error("[ERP] Falha ao processar mensagem:", e?.message || e);

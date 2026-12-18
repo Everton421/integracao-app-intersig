@@ -1,8 +1,9 @@
 import { type pedidosRecebidos } from "../contracts/pedidos-recebidos.ts";
 import dbConn, { MOBILE } from "../../../database/connection/database-connection.ts";
-import { api } from "../../../services/api.ts";
 import { type MessageSeparationOrder } from "../contracts/message-separation-order.ts";
 import { SalesOrderRepository } from "../repositories/repository-pedido.ts";
+import { ApiClient } from "../../../services/api-client.ts";
+import { type ResponseOrderRequest } from "../contracts/order-request.ts";
 
 
   type messagePatchOrderRequest = { 
@@ -40,8 +41,11 @@ import { SalesOrderRepository } from "../repositories/repository-pedido.ts";
  
 }
 
+
+
+ 
 export class UpdateSalesOrderSeparation {
-    
+
 /**
  *  Processa a mensagem vinda do rabbitmq. Mensagem emitida quando o usuario atualiza a separacao do pedido.
  * @param messageorder Mensagem vinda do rabbitMq 
@@ -49,20 +53,21 @@ export class UpdateSalesOrderSeparation {
  */
    static async updateErpOrderSeparation (messageorder:MessageSeparationOrder){
      let resultFunctionUpdateErpOrder = { success: false, message:null } as  { success: boolean , message: null | string }
+         const api = new ApiClient();
 
             try{
                  if(messageorder.pedido){
-                    const resultRequestOrder = await api.get(`/pedidos/${messageorder.pedido}`);
+                    const resultRequestOrder = await api.get<ResponseOrderRequest>(`/pedidos/${messageorder.pedido}`);
                       if(resultRequestOrder.status == 200 && resultRequestOrder.data  ){
                             const order  = resultRequestOrder.data;
 
-                                if(order.tipo === 1 ){
+                                if(order.operacao === 'VENDA' ){
                                 
                                     const [rows] =  await dbConn.query(`SELECT * FROM ${MOBILE}.pedidos WHERE id_mobile = '${messageorder.pedido}' `);
                                     const verify = rows as pedidosRecebidos[];
                                             
                                       if( verify.length > 0 ){
-                                          const resultUpdateSeparationOrder = await SalesOrderRepository.updateSeparationOrder(resultRequestOrder.data, verify[0].codigo_sistema )    
+                                          const resultUpdateSeparationOrder = await SalesOrderRepository.updateSeparationOrder(order as any, verify[0].codigo_sistema )    
                                           if(resultUpdateSeparationOrder.success ){                                            
                                             resultFunctionUpdateErpOrder.success = true;
                                           }else{
@@ -102,20 +107,22 @@ export class UpdateSalesOrderSeparation {
    */
    static async updateErpOrder (messageorder: messagePatchOrderRequest ){
      let resultFunctionUpdateErpOrder = { success: false, message:null } as  { success: boolean , message: null | string }
+         const api = new ApiClient();
 
             try{
                  if(messageorder.codigo){
-                    const resultRequestOrder = await api.get(`/pedidos/${messageorder.codigo}`);
+                    const resultRequestOrder = await api.get<ResponseOrderRequest>(`/pedidos/${messageorder.codigo}`);
+
                       if(resultRequestOrder.status == 200 && resultRequestOrder.data  ){
                             const order  = resultRequestOrder.data;
 
-                                if(order.tipo === 1 ){
+                                if(order.operacao === 'VENDA' ){
                                 
                                     const [rows] =  await dbConn.query(`SELECT * FROM ${MOBILE}.pedidos WHERE id_mobile = '${messageorder.codigo}' `);
                                     const verify = rows as pedidosRecebidos[];
                                             
                                       if( verify.length > 0 ){
-                                          const resultUpdateSeparationOrder = await SalesOrderRepository.updateSeparationOrder(resultRequestOrder.data, verify[0].codigo_sistema )    
+                                          const resultUpdateSeparationOrder = await SalesOrderRepository.updateSeparationOrder(order as any, verify[0].codigo_sistema )    
                                           if(resultUpdateSeparationOrder.success ){                                            
                                             resultFunctionUpdateErpOrder.success = true;
                                           }else{
